@@ -1,0 +1,74 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(node --check src/services/orderItems.js)",
+      "Bash(node --check src/routes/catalogAdmin.js)",
+      "Bash(node additive_test.mjs)",
+      "Bash(node --check src/routes/recurringExpenses.js)",
+      "Bash(node --check src/index.js)",
+      "Bash(node \"C:/Users/1/AppData/Local/Temp/claude/c--Users-1-birkat-shmuel/432bbc1e-bb7b-48a9-aff8-b22ada16f022/scratchpad/test-recurring.mjs\")",
+      "Bash(node --check src/routes/cron.js)",
+      "Bash(node --check src/services/recurringExpenses.js)",
+      "Bash(curl -s -o /dev/null -w '%{http_code}\\\\n' -X POST http://127.0.0.1:3055/api/cron/run-due)",
+      "Bash(curl -s -o /dev/null -w '%{http_code}\\\\n' -X POST http://127.0.0.1:3055/api/cron/run-due -H 'x-cron-secret: wrong')",
+      "Bash(curl -s -X POST http://127.0.0.1:3055/api/cron/run-due -H 'x-cron-secret: test-secret-123' -H 'Content-Type: application/json' -d '{\"day\":5,\"month\":\"2097-06\"}')",
+      "Bash(curl -s -X POST http://127.0.0.1:3055/api/cron/run-month -H 'x-cron-secret: test-secret-123' -H 'Content-Type: application/json' -d '{\"month\":\"2097-06\"}')",
+      "Bash(curl -s -o /dev/null -w '%{http_code}\\\\n' -X POST http://127.0.0.1:3055/api/cron/run-due -H 'x-cron-secret: test-secret-123' -H 'Content-Type: application/json' -d '{\"month\":\"bad\"}')",
+      "Bash(node --check src/routes/orders.js)",
+      "Bash(node --check src/routes/admin.js)",
+      "Bash(grep -iA8 scripts)",
+      "Bash(git -C \"c:/Users/1/birkat shmuel\" status --short)",
+      "Bash(git -C \"c:/Users/1/birkat shmuel\" branch --show-current)",
+      "Bash(powershell -Command 'Get-NetTCPConnection -LocalPort 3055 -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique | ForEach-Object { Stop-Process -Id $_ -Force }')",
+      "Bash(PORT=3056 node src/index.js)",
+      "Bash(curl -s -w \"\\\\n[%{http_code}]\\\\n\" -X POST http://127.0.0.1:3056/api/cron/run-due -H \"x-cron-secret: anything\")",
+      "Bash(powershell -Command 'Get-NetTCPConnection -LocalPort 3056 -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique | ForEach-Object { Stop-Process -Id $_ -Force }')",
+      "Bash(npm run db:check)",
+      "PowerShell(npm run db:check)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"C:\\Users\\1\\birkat shmuel\\.claude\\hooks\\guard-push.ps1\"",
+            "statusMessage": "Checking the pre-push checklist"
+          }
+        ]
+      },
+      {
+        "matcher": "Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"C:\\Users\\1\\birkat shmuel\\.claude\\hooks\\guard-migration-number.ps1\"",
+            "statusMessage": "Checking migration numbering"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"C:\\Users\\1\\birkat shmuel\\.claude\\hooks\\inject-context.ps1\""
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"C:\\Users\\1\\birkat shmuel\\.claude\\hooks\\session-reminder.ps1\""
+          }
+        ]
+      }
+    ]
+  }
+}

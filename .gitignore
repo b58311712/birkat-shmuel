@@ -49,7 +49,27 @@ Thumbs.db
 .vscode/
 .idea/
 .agents/
-.claude/
+
+# --- כלי העבודה של Claude ---
+# ההוקים והסקילים של הפרויקט הם קוד לכל דבר, ולכן נשמרים בגיט: בלעדיו אין להם
+# גיבוי ואין היסטוריה. שאר התיקייה נשארת מקומית.
+.claude/*
+!.claude/settings.json
+!.claude/hooks/
+!.claude/skills/
+# סקילים שהותקנו ממרקטפלייס (design, brand, slides וכו') נשארים מקומיים: קבצי
+# הנתונים שלהם הם csv, וכלל ה-*.csv שלמעלה היה מכניס אותם לגיט שבורים.
+.claude/skills/*
+!.claude/skills/migration/
+!.claude/skills/ship/
+!.claude/skills/feature/
+!.claude/skills/smoke/
+!.claude/skills/spec-sync/
+!.claude/skills/rtl-check/
+# מצב מקומי בלבד
+.claude/settings.local.json
+.claude/db-state.json
+.claude/scheduled_tasks.lock
 
 # --- תוצרי scratch / קבצים שהורדו (לא קוד) ---
 frame-*.html
