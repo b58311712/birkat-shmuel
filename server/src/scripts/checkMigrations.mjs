@@ -35,11 +35,6 @@ const STATE_FILE = join(REPO, '.claude', 'db-state.json');
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-if (!SUPABASE_URL || !SERVICE_KEY) {
-  console.error('חסרים SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY בקובץ server/.env');
-  process.exit(2);
-}
-
 // ---------------------------------------------------------------------------
 // חילוץ פעולות סכימה מתוך SQL
 // ---------------------------------------------------------------------------
@@ -297,6 +292,12 @@ async function seedRowExists(table, column, value) {
 // ---------------------------------------------------------------------------
 
 async function main() {
+  if (!SUPABASE_URL || !SERVICE_KEY) {
+    console.error('חסרים SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY בקובץ server/.env');
+    process.exitCode = 2;
+    return;
+  }
+
   const files = readdirSync(MIGRATIONS_DIR).filter((f) => /^\d{14}_.+\.sql$/.test(f)).sort();
   const migrations = files.map((file) => {
     const parsed = parseMigration(readFileSync(join(MIGRATIONS_DIR, file), 'utf8'));
@@ -408,7 +409,12 @@ async function main() {
   process.exitCode = missing.length > 0 ? 1 : 0;
 }
 
-main().catch((err) => {
-  console.error('הבדיקה נכשלה:', err.message ?? err);
-  process.exitCode = 2;
-});
+// רץ רק כשמריצים את הקובץ ישירות, כדי שהטסטים יוכלו לייבא את הפונקציות הטהורות.
+if (process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url))) {
+  main().catch((err) => {
+    console.error('הבדיקה נכשלה:', err.message ?? err);
+    process.exitCode = 2;
+  });
+}
+
+export { parseMigration, parseSeedInserts, replay };
