@@ -22,7 +22,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://nachlatyaakov.org/api/cron/run-due",
+        "url": "https://birkatshmuel.nachlatyaakov.org/api/cron/run-due",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [

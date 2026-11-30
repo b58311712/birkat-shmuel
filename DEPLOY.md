@@ -1,6 +1,6 @@
 # העלאת מטבח החסד לשרת (VPS)
 
-הארכיטקטורה: **https://nachlatyaakov.org** · פרונט ושרת על ה-VPS · מסד ב-Supabase.
+הארכיטקטורה: **https://birkatshmuel.nachlatyaakov.org** (הדומיין הראשי ו-www מפנים אליה) · פרונט ושרת על ה-VPS · מסד ב-Supabase.
 
 ```
 דפדפן ─► nginx (aaPanel, 443) ─┬─ /api/*  ─► Docker: matbach-server (127.0.0.1:3005)
@@ -9,7 +9,7 @@
 
 - אותו דומיין לפרונט ולשרת → אין CORS, `VITE_API_URL` ריק.
 - השרת לא נרדם → המתזמן הפנימי (`scheduler.js`) רץ באמינות (`ENABLE_SCHEDULER=true`): שבתות, משובים, מייל שיבוץ למתנדבים והוצאות קבועות (כל יום 06:00). אין צורך ב-n8n.
-- DNS: Cloudflare (רשומות A ל-`@` ו-`www` → IP השרת).
+- DNS: Cloudflare (רשומות A ל-`@`, `www` ו-`birkatshmuel` → IP השרת).
 
 ## קבצים
 | קובץ | תפקיד |
@@ -36,7 +36,7 @@ certbot renew --dry-run             # בדיקת חידוש תעודה (מתחד
 ## תעודת HTTPS (חד-פעמי)
 ```bash
 certbot certonly --webroot -w /www/wwwroot/nachlatyaakov.org \
-  -d nachlatyaakov.org -d www.nachlatyaakov.org
+  -d nachlatyaakov.org -d www.nachlatyaakov.org -d birkatshmuel.nachlatyaakov.org
 cp deploy/nginx/nachlatyaakov.org.conf /www/server/panel/vhost/nginx/
 nginx -t && nginx -s reload
 ```
