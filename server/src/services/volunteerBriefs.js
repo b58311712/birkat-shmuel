@@ -10,6 +10,8 @@ import {
   formatMealsBlock,
   formatTasksBlock,
   formatGregorian,
+  formatHebrewDate,
+  tidyBriefText,
 } from '../lib/volunteerBrief.js';
 import { buildVolunteerReport } from './shabbatFile.js';
 import { fillTemplate, loadTemplate, officeEmail, sendCustomEmail } from './email.js';
@@ -17,10 +19,7 @@ import { fillTemplate, loadTemplate, officeEmail, sendCustomEmail } from './emai
 const TEMPLATE_CODE = 'volunteer_weekly_brief';
 const OFFICE_SUMMARY_CODE = 'volunteer_brief_office_summary';
 
-// כשאחד הבלוקים (מאכלים/משימות) ריק נשארות שורות ריקות כפולות - מצמצמים לשורה ריקה אחת.
-function tidy(text) {
-  return String(text).replace(/\n{3,}/g, '\n\n').trim();
-}
+const tidy = tidyBriefText;
 
 async function findShabbat({ shabbatId, date }) {
   let query = supabase.from('shabbatot').select('id, parasha, hebrew_date, gregorian_date');
@@ -142,7 +141,7 @@ export async function sendVolunteerBriefs({ now = new Date(), force = false, sha
     const vars = {
       volunteer_name: name,
       parasha: shabbat.parasha,
-      hebrew_date: shabbat.hebrew_date,
+      hebrew_date: formatHebrewDate(shabbat.gregorian_date),
       gregorian_date: formatGregorian(shabbat.gregorian_date),
       volunteer_meals: formatMealsBlock(brief.meals),
       volunteer_tasks: formatTasksBlock(brief.tasks),

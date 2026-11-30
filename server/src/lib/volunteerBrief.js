@@ -1,3 +1,4 @@
+import { HDate } from '@hebcal/core';
 // מייל שיבוץ שבועי למתנדבים - לוגיקה טהורה (ללא DB), נבדקת ב-test/volunteerBrief.test.js:
 //   - חלון השליחה: יום ג' מ-10:00 עד סוף יום ה' (שעון ישראל). ההשלמה עד יום ה'
 //     מאפשרת לשרת חינמי שנרדם לשלוח כשהוא מתעורר. מיום ו' כבר מאוחר מדי.
@@ -98,4 +99,18 @@ export function formatTasksBlock(tasks) {
 export function formatGregorian(isoDate) {
   const [y, m, d] = String(isoDate || '').slice(0, 10).split('-');
   return y && m && d ? `${d}.${m}.${y}` : '';
+}
+
+// תאריך עברי לתצוגה (בלי ניקוד): 2026-12-05 → י״ד כסלו תשפ״ז.
+// לא משתמשים ב-shabbatot.hebrew_date כי הוא תווית ("שבת פרשת וישב") ולא תאריך.
+export function formatHebrewDate(isoDate) {
+  const [y, m, d] = String(isoDate || '').slice(0, 10).split('-').map(Number);
+  if (!y || !m || !d) return '';
+  return new HDate(new Date(y, m - 1, d)).renderGematriya(true);
+}
+
+// מצמצם שורות ריקות כפולות (כשבלוק מאכלים/משימות ריק). מנרמל קודם \r\n,
+// כי נוסחים שנשמרו מהדפדפן מגיעים עם שורות בסגנון Windows.
+export function tidyBriefText(text) {
+  return String(text).replace(/\r\n?/g, '\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }

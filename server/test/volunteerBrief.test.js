@@ -84,3 +84,15 @@ test('formats tasks block with day, shift and note', () => {
     '📋 משימות\n• אריזה – יום ה׳, ערב\n  הערה: להגיע עד 19:00\n• כללי (קוגל)',
   );
 });
+
+test('formatHebrewDate returns a real Hebrew date without nikud', async () => {
+  const { formatHebrewDate } = await import('../src/lib/volunteerBrief.js');
+  assert.equal(formatHebrewDate('2026-12-05'), 'כ״ה כסלו תשפ״ז'); // נר ראשון של חנוכה
+  assert.equal(formatHebrewDate(''), '');
+});
+
+test('tidyBriefText collapses blank lines even with Windows line endings', async () => {
+  const { tidyBriefText } = await import('../src/lib/volunteerBrief.js');
+  const text = 'שלום,\r\n\r\nפירוט:\r\n\r\n\r\n\r\n📋 משימות\r\n• א\r\n';
+  assert.equal(tidyBriefText(text), 'שלום,\n\nפירוט:\n\n📋 משימות\n• א');
+});
