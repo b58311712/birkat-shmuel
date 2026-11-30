@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calcMealSurcharges } from './pricing.js';
+import { calcMealSurcharges, clampExtraQty } from './pricing.js';
 
 const catalogMeals = [
   { id: 'regular', category_id: 'regular-category', requires_extra_charge: true, extra_charge_amount: 3 },
@@ -48,4 +48,14 @@ test('meal surcharges are summed using each meal quantity rule and slot', () => 
     }, catalogMeals, selectedSlots),
     400
   );
+});
+
+test('clampExtraQty: מגביל כמות שחורגת מההגבלה', () => {
+  assert.equal(clampExtraQty('7', 5), '5');
+});
+
+test('clampExtraQty: משאיר כמות בתוך ההגבלה, ריק, או ללא הגבלה', () => {
+  assert.equal(clampExtraQty('3', 5), '3');
+  assert.equal(clampExtraQty('', 5), '');
+  assert.equal(clampExtraQty('99', null), '99');
 });

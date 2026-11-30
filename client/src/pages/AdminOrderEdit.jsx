@@ -3,7 +3,7 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { Page } from '../components/Layout.jsx';
 import { MealCategoryPicker } from '../components/MealCategoryPicker.jsx';
-import { calcMealSurcharges, slotComboKey } from '../lib/pricing.js';
+import { calcMealSurcharges, clampExtraQty, slotComboKey } from '../lib/pricing.js';
 
 const MIN_PORTIONS = 50;
 const MAX_PORTIONS = 100;
@@ -413,9 +413,11 @@ export default function AdminOrderEdit({ onAuthError }) {
               <div>
                 <span className="font-medium">{e.name}</span>
                 <span className="text-sm text-brand-burgundy/60"> - {e.unit_price}₪ ל{e.billing_unit}</span>
+                {e.max_per_order != null && <div className="text-xs text-brand-burgundy/50">עד {e.max_per_order} להזמנה</div>}
               </div>
               <input type="number" min="0" className="input w-24 py-1 text-center" placeholder="0"
-                value={extras[e.id] || ''} onChange={(ev) => setExtras({ ...extras, [e.id]: ev.target.value })} />
+                value={extras[e.id] || ''} max={e.max_per_order ?? undefined}
+                    onChange={(ev) => setExtras({ ...extras, [e.id]: clampExtraQty(ev.target.value, e.max_per_order) })} />
             </div>
           ))}
         </div>

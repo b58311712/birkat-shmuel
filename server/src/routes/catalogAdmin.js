@@ -16,7 +16,7 @@ const CATEGORY_SELECT = 'id, name, internal_description, display_order, recommen
 const MEAL_SELECT = 'id, name, category_id, included_in_base, requires_extra_charge, extra_charge_amount, is_secondary, has_recipe, has_quantity, has_packaging, kitchen_prep_notes, kitchen_report_notes, preparation_instructions, display_order, is_active, created_at, updated_at, category:category_id (id, name)';
 
 const SPLIT_MODES = ['none', 'equal', 'additive'];
-const EXTRA_SELECT = 'id, name, unit_price, billing_unit, suggestion_ratio, suggestion_basis, customer_note, display_order, is_active, created_at, updated_at';
+const EXTRA_SELECT = 'id, name, unit_price, billing_unit, suggestion_ratio, suggestion_basis, customer_note, max_per_order, display_order, is_active, created_at, updated_at';
 const PRICE_TRACK_SELECT = 'id, name, condition_note, meals_count, price_per_portion, effective_from, is_active, created_at, updated_at';
 const SUGGESTION_BASES = ['per_portion', 'per_portion_per_slot', 'fixed_per_order'];
 
@@ -175,6 +175,11 @@ function normalizeExtra(body, { partial = false } = {}) {
   }
   if (!partial || body.customer_note !== undefined) {
     patch.customer_note = body.customer_note ? String(body.customer_note).trim() : null;
+  }
+  if (!partial || body.max_per_order !== undefined) {
+    const max = intOrNull(body.max_per_order);
+    if (max != null && max <= 0) return { error: 'הגבלת הכמות להזמנה חייבת להיות גדולה מאפס (או ריקה ללא הגבלה).' };
+    patch.max_per_order = max;
   }
   if (!partial || body.display_order !== undefined) patch.display_order = intOrNull(body.display_order) ?? 0;
   if (body.is_active !== undefined) patch.is_active = Boolean(body.is_active);

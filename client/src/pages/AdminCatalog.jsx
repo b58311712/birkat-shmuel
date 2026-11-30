@@ -1586,6 +1586,15 @@ const extraColumns = (mealNameById = {}) => [
   { key: 'unit_price', label: 'מחיר ליחידה', type: 'number', render: (extra) => `₪${fmt(extra.unit_price)}` },
   { key: 'billing_unit', label: 'יחידת חיוב', type: 'text' },
   {
+    key: 'max_per_order',
+    label: 'הגבלה להזמנה',
+    type: 'number',
+    value: (extra) => extra.max_per_order ?? null,
+    render: (extra) => (extra.max_per_order != null
+      ? `עד ${extra.max_per_order}`
+      : <span className="text-brand-burgundy/40">ללא</span>),
+  },
+  {
     key: 'suggestion',
     label: 'כמות מוצעת',
     type: 'text',
@@ -1646,6 +1655,7 @@ function ExtraForm({ initial, meals = [], categories = [], inventoryItems = [], 
     suggestion_basis: initial.suggestion_basis || '',
     suggestion_ratio: initial.suggestion_ratio ?? '',
     customer_note: initial.customer_note || '',
+    max_per_order: initial.max_per_order ?? '',
     display_order: initial.display_order ?? 0,
     required_meal_ids: initial.required_meal_ids || [],
   });
@@ -1708,6 +1718,9 @@ function ExtraForm({ initial, meals = [], categories = [], inventoryItems = [], 
     if (f.suggestion_basis && (f.suggestion_ratio === '' || Number(f.suggestion_ratio) <= 0)) {
       return alert('כשנבחר בסיס לכמות מוצעת יש להזין יחס גדול מאפס.');
     }
+    if (f.max_per_order !== '' && (!Number.isInteger(Number(f.max_per_order)) || Number(f.max_per_order) <= 0)) {
+      return alert('הגבלת כמות להזמנה חייבת להיות מספר שלם גדול מאפס (או ריקה ללא הגבלה).');
+    }
     for (const line of inventoryLines) {
       if (!String(line.ingredient_name || '').trim()) return alert('יש להזין שם רכיב לכל שורת מלאי.');
       if (line.quantity_per_unit === '' || Number(line.quantity_per_unit) <= 0) {
@@ -1723,6 +1736,7 @@ function ExtraForm({ initial, meals = [], categories = [], inventoryItems = [], 
       suggestion_basis: f.suggestion_basis || null,
       suggestion_ratio: f.suggestion_basis ? Number(f.suggestion_ratio) : null,
       customer_note: f.customer_note.trim() || null,
+      max_per_order: f.max_per_order === '' ? null : Number(f.max_per_order),
       display_order: Number(f.display_order) || 0,
       required_meal_ids: f.required_meal_ids,
       inventory_lines: inventoryLines,
@@ -1741,6 +1755,9 @@ function ExtraForm({ initial, meals = [], categories = [], inventoryItems = [], 
         </Field>
         <Field label="יחידת חיוב *">
           <input value={f.billing_unit} onChange={(e) => set('billing_unit', e.target.value)} className={inputCls} placeholder="בקבוק, יחידה, ק״ג..." />
+        </Field>
+        <Field label="הגבלת כמות להזמנה">
+          <input type="number" step="1" min="1" value={f.max_per_order} onChange={(e) => set('max_per_order', e.target.value)} className={inputCls} dir="ltr" placeholder="ריק = ללא הגבלה" />
         </Field>
         <Field label="בסיס כמות מוצעת">
           <select value={f.suggestion_basis} onChange={(e) => set('suggestion_basis', e.target.value)} className={inputCls}>

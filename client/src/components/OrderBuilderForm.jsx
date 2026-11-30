@@ -1,7 +1,7 @@
 import { useEffect, useState, useMemo } from 'react';
 import { MealCategoryPicker } from './MealCategoryPicker.jsx';
 import { formatGregorianDate, formatShabbatTitle } from '../lib/dates.js';
-import { calcMealSurcharges, slotComboKey } from '../lib/pricing.js';
+import { calcMealSurcharges, clampExtraQty, slotComboKey } from '../lib/pricing.js';
 import { splitPercentsFor } from '../lib/splitPercents.js';
 import { PAYMENT_METHOD, ORDER_PAYMENT_METHOD } from '../lib/status.jsx';
 
@@ -482,6 +482,7 @@ export function OrderBuilderForm({
                     <span className="font-medium">{e.name}</span>
                     <span className="text-sm text-brand-burgundy/60"> - {e.unit_price} ש"ח ל{e.billing_unit}</span>
                     {e.customer_note && <div className="text-xs text-brand-gold-dark">{e.customer_note}</div>}
+                    {e.max_per_order != null && <div className="text-xs text-brand-burgundy/50">עד {e.max_per_order} להזמנה</div>}
                   </div>
                   <input
                     type="number"
@@ -489,7 +490,8 @@ export function OrderBuilderForm({
                     className="input w-24 py-1 text-center"
                     placeholder="0"
                     value={extras[e.id] || ''}
-                    onChange={(ev) => setExtras({ ...extras, [e.id]: ev.target.value })}
+                    max={e.max_per_order ?? undefined}
+                    onChange={(ev) => setExtras({ ...extras, [e.id]: clampExtraQty(ev.target.value, e.max_per_order) })}
                   />
                 </div>
               ))}

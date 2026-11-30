@@ -49,3 +49,11 @@ export function calcMealSurcharges(selectedMeals, catalogMeals, selectedSlots) {
     return total + Number(meal.extra_charge_amount || 0) * billedPortions;
   }, 0);
 }
+
+// מגביל כמות תוספת שהוזנה להגבלת הכמות להזמנה (max_per_order). ריק נשאר ריק.
+export function clampExtraQty(value, max) {
+  if (value === '' || value == null || max == null) return value;
+  const n = Number(value);
+  if (!Number.isFinite(n)) return value;
+  return n > Number(max) ? String(max) : value;
+}

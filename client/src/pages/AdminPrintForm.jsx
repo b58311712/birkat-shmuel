@@ -494,6 +494,7 @@ function ExtrasBlock({ extras }) {
               {e.name}
               <span className="text-brand-burgundy/70"> - {Number(e.unit_price)} ש״ח ל{e.billing_unit}</span>
               {e.customer_note && <span className="block text-[11px] text-brand-gold-dark">{e.customer_note}</span>}
+              {e.max_per_order != null && <span className="block text-[11px] text-brand-burgundy/60">עד {e.max_per_order} להזמנה</span>}
             </span>
             <span className="shrink-0 text-xs text-brand-burgundy/60">כמות:</span>
             <BlankLine w="w-10" />

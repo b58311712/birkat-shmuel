@@ -234,7 +234,16 @@ export async function buildOrderItems(input) {
         throw err;
       }
       const suggested = suggestExtraQuantity(extra, ctx);
-      const actual = e.actual_quantity != null ? Number(e.actual_quantity) : suggested;
+      const max = extra.max_per_order != null ? Number(extra.max_per_order) : null;
+      // כמות מוצעת (כשהלקוח לא הזין כמות) לא תעלה על ההגבלה; כמות שהוזנה במפורש ונחרגת - נדחית.
+      const actual = e.actual_quantity != null
+        ? Number(e.actual_quantity)
+        : (max != null ? Math.min(suggested, max) : suggested);
+      if (max != null && actual > max) {
+        const err = new Error('extra-over-max');
+        err.userMessage = `ניתן להזמין עד ${extra.max_per_order} ${extra.billing_unit || 'יחידות'} מהתוספת "${extra.name}" בהזמנה אחת.`;
+        throw err;
+      }
       const lineTotal = round2(actual * Number(extra.unit_price));
       extrasAmount += lineTotal;
       extraRows.push({
