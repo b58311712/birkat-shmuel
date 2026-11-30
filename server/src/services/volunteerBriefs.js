@@ -18,6 +18,8 @@ import { fillTemplate, loadTemplate, officeEmail, sendCustomEmail } from './emai
 
 const TEMPLATE_CODE = 'volunteer_weekly_brief';
 const OFFICE_SUMMARY_CODE = 'volunteer_brief_office_summary';
+// המתזמן רץ כל שעה בחלון; כתובת שנכשלת שוב ושוב לא תנוסה יותר מזה.
+export const MAX_BRIEF_ATTEMPTS = 5;
 
 const tidy = tidyBriefText;
 
@@ -53,6 +55,7 @@ async function claim(shabbatId, volunteerId) {
     .eq('shabbat_id', shabbatId)
     .eq('volunteer_id', volunteerId)
     .in('status', ['pending', 'failed'])
+    .lt('attempts', MAX_BRIEF_ATTEMPTS)
     .select('id, attempts')
     .maybeSingle();
   if (error) throw error;

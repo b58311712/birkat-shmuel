@@ -9,8 +9,11 @@ import { sendVolunteerBriefs } from './volunteerBriefs.js';
 import { generateDueToday } from './recurringExpenses.js';
 
 const TZ = 'Asia/Jerusalem';
-const WEEKLY_FEEDBACK = '0 10 * * 0';
-const WEEKLY_VOLUNTEER_BRIEF = '0 10 * * 2'; // יום ג' 10:00 - מייל שיבוץ למתנדבים
+// משובים ומייל שיבוץ: בדיקה כל שעה. כל משימה בודקת בעצמה אם היא בחלון השליחה שלה
+// (משוב: א' מ-10:00 עד ו'; שיבוץ: ג' מ-10:00 עד סוף ה'), ושולחת רק למי שעוד לא קיבל.
+// כך הזמנה שאושרה באמצע החלון עדיין נקלטת - בשרת תמיד-פעיל אין עליות שרת שישלימו.
+const HOURLY_FEEDBACK = '5 * * * *';
+const HOURLY_VOLUNTEER_BRIEF = '0 * * * 2-4'; // ג'-ה', כל שעה עגולה (מ-10:00 ביום ג')
 const DAILY_RECURRING_EXPENSES = '0 6 * * *'; // כל יום 06:00 - הפקת הוצאות קבועות של היום
 const WEEKLY_SHABBAT = '0 22 * * 6'; // מוצ״ש (יום 6) בשעה 22:00 שעון ישראל
 const SHABBAT_WINDOW = 8;            // כמה שבתות פעילות לשמור קדימה
@@ -87,12 +90,12 @@ export function startScheduler() {
     noOverlap: true,
   });
 
-  cron.schedule(WEEKLY_FEEDBACK, () => runFeedback('weekly-feedback'), {
+  cron.schedule(HOURLY_FEEDBACK, () => runFeedback('hourly-feedback'), {
     timezone: TZ,
     noOverlap: true,
   });
 
-  cron.schedule(WEEKLY_VOLUNTEER_BRIEF, () => runVolunteerBriefs('weekly-volunteer-brief'), {
+  cron.schedule(HOURLY_VOLUNTEER_BRIEF, () => runVolunteerBriefs('hourly-volunteer-brief'), {
     timezone: TZ,
     noOverlap: true,
   });
@@ -102,5 +105,5 @@ export function startScheduler() {
     noOverlap: true,
   });
 
-  console.log(`⏰ מתזמן פנימי פעיל: יצירת שבתות במוצ״ש 22:00 (${TZ}), שמירת ${SHABBAT_WINDOW} שבתות קדימה, הוצאות קבועות כל יום 06:00.`);
+  console.log(`⏰ מתזמן פנימי פעיל: יצירת שבתות במוצ״ש 22:00 (${TZ}), שמירת ${SHABBAT_WINDOW} שבתות קדימה, הוצאות קבועות כל יום 06:00, משובים ומייל שיבוץ - בדיקה כל שעה בחלון שלהם.`);
 }

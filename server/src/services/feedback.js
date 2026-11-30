@@ -13,6 +13,9 @@ function clientOrigin() {
   return String(process.env.CLIENT_ORIGIN || 'http://localhost:5173').replace(/\/+$/, '');
 }
 
+// המתזמן רץ כל שעה; כתובת שנכשלת שוב ושוב לא תנוסה יותר מזה.
+export const MAX_FEEDBACK_SEND_ATTEMPTS = 5;
+
 async function ensureFeedbackRow(orderId) {
   const { data, error } = await supabase
     .from('order_feedback')
@@ -87,7 +90,8 @@ export async function sendDueFeedbackRequests({ now = new Date(), force = false 
     }
 
     const feedback = await ensureFeedbackRow(order.id);
-    if (!['pending', 'failed'].includes(feedback.status)) {
+    if (!['pending', 'failed'].includes(feedback.status)
+      || Number(feedback.send_attempts || 0) >= MAX_FEEDBACK_SEND_ATTEMPTS) {
       result.already_processed++;
       continue;
     }
