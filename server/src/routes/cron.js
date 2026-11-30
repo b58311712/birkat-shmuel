@@ -6,6 +6,7 @@ import { Router } from 'express';
 import { asyncHandler, fail } from '../lib/helpers.js';
 import { generateForMonth, monthKeyOf, isMonthKey } from '../services/recurringExpenses.js';
 import { ensureUpcomingShabbatot } from '../services/shabbatGenerator.js';
+import { sendVolunteerBriefs } from '../services/volunteerBriefs.js';
 
 const router = Router();
 
@@ -67,6 +68,20 @@ router.post('/ensure-shabbatot', asyncHandler(async (req, res) => {
   if (Number.isNaN(from.getTime())) return fail(res, 400, 'תאריך התחלה לא תקין (נדרש YYYY-MM-DD).');
 
   const result = await ensureUpcomingShabbatot({ count, from });
+  res.json(result);
+}));
+
+// ---------------------------------------------------------------------------
+// POST /volunteer-briefs - מייל שיבוץ שבועי למתנדבים המשובצים לשבת הקרובה.
+// שולח רק בחלון ג' 10:00 - סוף ה' ורק אם יש לשבת הזמנות מאושרות. אידמפוטנטי -
+// מתנדב שכבר קיבל לא יקבל שוב. לבדיקה: body { force: true, shabbat_id }.
+// ---------------------------------------------------------------------------
+router.post('/volunteer-briefs', asyncHandler(async (req, res) => {
+  if (!checkSecret(req, res)) return;
+  const result = await sendVolunteerBriefs({
+    force: req.body?.force === true,
+    shabbatId: req.body?.shabbat_id || null,
+  });
   res.json(result);
 }));
 

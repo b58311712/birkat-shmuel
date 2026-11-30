@@ -5,9 +5,11 @@
 import cron from 'node-cron';
 import { ensureUpcomingShabbatot } from './shabbatGenerator.js';
 import { sendDueFeedbackRequests } from './feedback.js';
+import { sendVolunteerBriefs } from './volunteerBriefs.js';
 
 const TZ = 'Asia/Jerusalem';
 const WEEKLY_FEEDBACK = '0 10 * * 0';
+const WEEKLY_VOLUNTEER_BRIEF = '0 10 * * 2'; // יום ג' 10:00 - מייל שיבוץ למתנדבים
 const WEEKLY_SHABBAT = '0 22 * * 6'; // מוצ״ש (יום 6) בשעה 22:00 שעון ישראל
 const SHABBAT_WINDOW = 8;            // כמה שבתות פעילות לשמור קדימה
 
@@ -39,6 +41,17 @@ async function runFeedback(trigger) {
   }
 }
 
+async function runVolunteerBriefs(trigger) {
+  try {
+    const result = await sendVolunteerBriefs();
+    console.log(`[${trigger}] מייל שיבוץ למתנדבים:`, result);
+    return result;
+  } catch (err) {
+    console.error(`[${trigger}] מייל שיבוץ למתנדבים נכשל: ${err.message}`);
+    return null;
+  }
+}
+
 let started = false;
 
 // מפעיל את המתזמן הפנימי. בטוח לקריאה חוזרת (מריץ פעם אחת בלבד).
@@ -51,6 +64,7 @@ export function startScheduler() {
   //    לא לחסום את עליית השרת.
   runEnsureShabbatot('startup');
   runFeedback('startup');
+  runVolunteerBriefs('startup'); // משלים שליחה שהוחמצה בזמן שהשרת ישן (עד סוף יום ה')
 
   // 2) טיימר שבועי פנימי - מוצ״ש 22:00 שעון ישראל. עובד לבד בשרת תמיד-פעיל.
   //    node-cron מטפל ב-DST של Asia/Jerusalem; noOverlap מונע הצטברות ריצות.
@@ -60,6 +74,11 @@ export function startScheduler() {
   });
 
   cron.schedule(WEEKLY_FEEDBACK, () => runFeedback('weekly-feedback'), {
+    timezone: TZ,
+    noOverlap: true,
+  });
+
+  cron.schedule(WEEKLY_VOLUNTEER_BRIEF, () => runVolunteerBriefs('weekly-volunteer-brief'), {
     timezone: TZ,
     noOverlap: true,
   });
