@@ -1,37 +1,47 @@
-# העלאת מטבח החסד לשרת (חינם)
+# העלאת מטבח החסד לשרת (VPS)
 
-הארכיטקטורה: **פרונט ב-Vercel · שרת ב-Render · מסד ב-Supabase (כבר קיים)**.
+הארכיטקטורה: **https://nachlatyaakov.org** · פרונט ושרת על ה-VPS · מסד ב-Supabase.
 
-## סדר הפעולות
+```
+דפדפן ─► nginx (aaPanel, 443) ─┬─ /api/*  ─► Docker: matbach-server (127.0.0.1:3005)
+                               └─ כל השאר ─► /www/wwwroot/nachlatyaakov.org/dist (build של client)
+```
 
-### 1. דחיפת הקוד ל-GitHub
-כבר בוצע - הקוד ב-repo הפרטי שלך.
+- אותו דומיין לפרונט ולשרת → אין CORS, `VITE_API_URL` ריק.
+- השרת לא נרדם → המתזמן הפנימי (`scheduler.js`) רץ באמינות (`ENABLE_SCHEDULER=true`): שבתות, משובים, מייל שיבוץ למתנדבים והוצאות קבועות (כל יום 06:00). אין צורך ב-n8n.
+- DNS: Cloudflare (רשומות A ל-`@` ו-`www` → IP השרת).
 
-### 2. העלאת השרת ל-Render
-1. היכנס ל-[render.com](https://render.com) והתחבר עם GitHub.
-2. **New → Blueprint** ובחר את ה-repo. Render יקרא את `render.yaml` אוטומטית.
-3. מלא את משתני הסביבה הסודיים (מתוך `server/.env` המקומי):
-   - `SUPABASE_URL`
-   - `SUPABASE_SERVICE_ROLE_KEY`
-   - `JWT_SECRET`
-   - `CLIENT_ORIGIN` - למלא אחרי שלב 3 (כתובת ה-Vercel).
-4. לחץ **Apply**. בסוף תקבל כתובת כמו `https://matbach-hachesed-server.onrender.com`.
+## קבצים
+| קובץ | תפקיד |
+|---|---|
+| `docker-compose.yml` | קונטיינר השרת, פורט מקומי בלבד |
+| `server/Dockerfile` | Node 22 alpine, אזור זמן ירושלים |
+| `server/.env.production` | סודות הייצור (לא ב-git, הרשאות 600) |
+| `deploy/nginx/nachlatyaakov.org.conf` | מותקן אל `/www/server/panel/vhost/nginx/` |
+| `deploy/deploy.sh` | עדכון גרסה |
 
-### 3. העלאת הפרונט ל-Vercel
-1. היכנס ל-[vercel.com](https://vercel.com) והתחבר עם GitHub.
-2. **Add New → Project** ובחר את ה-repo.
-3. הגדרות:
-   - **Root Directory**: `client`
-   - Framework: Vite (מזוהה אוטומטית)
-4. **Environment Variables**: הוסף
-   - `VITE_API_URL` = כתובת השרת מ-Render (בלי `/` בסוף).
-5. **Deploy**. בסוף תקבל כתובת כמו `https://matbach-hachesed.vercel.app`.
+## עדכון גרסה
+```bash
+cd "/home/projects/birkat shmuel" && git pull && ./deploy/deploy.sh
+```
 
-### 4. סגירת המעגל (CORS)
-חזור ל-Render → Environment → עדכן `CLIENT_ORIGIN` לכתובת ה-Vercel, ושמור (השרת יופעל מחדש).
+## פקודות שימושיות
+```bash
+docker compose logs -f server       # לוגים
+docker compose restart server       # הפעלה מחדש (אחרי שינוי .env.production)
+nginx -t && nginx -s reload         # אחרי שינוי קובץ nginx
+certbot renew --dry-run             # בדיקת חידוש תעודה (מתחדשת אוטומטית)
+```
+
+## תעודת HTTPS (חד-פעמי)
+```bash
+certbot certonly --webroot -w /www/wwwroot/nachlatyaakov.org \
+  -d nachlatyaakov.org -d www.nachlatyaakov.org
+cp deploy/nginx/nachlatyaakov.org.conf /www/server/panel/vhost/nginx/
+nginx -t && nginx -s reload
+```
+החידוש אוטומטי (`certbot.timer`), ו-hook ב-`/etc/letsencrypt/renewal-hooks/deploy/` טוען מחדש את nginx.
 
 ## הערות
-- **השרת ב-Render (חינם) נרדם** אחרי 15 דק' חוסר פעילות. הבקשה הראשונה תיקח ~30–50 שנ' ואז מהיר. מתאים להדגמה.
-- **Supabase (חינם)** משהה פרויקט אחרי ~שבוע ללא פעילות - כניסה ל-Dashboard מעירה אותו.
 - כניסה לניהול (דמו): `manager@demo.local` / `Demo1234!`. כניסת לקוח (דמו): `050-123-4567`.
-- לעדכון גרסה: `git push` → Render ו-Vercel בונים מחדש אוטומטית.
+- Render נשאר כגיבוי כמה שבועות; ה-Blueprint הישן ב-`render.yaml`.

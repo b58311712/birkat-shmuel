@@ -1,0 +1,7 @@
+node_modules
+.env
+.env.*
+test
+*.log
+_backup_*
+_*.mjs

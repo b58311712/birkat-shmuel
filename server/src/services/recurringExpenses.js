@@ -1,5 +1,6 @@
 // לוגיקת הפקת הוצאות קבועות - משותפת לנתיב הניהול (הפקה ידנית) ולנתיב ה-CRON (אוטומטי).
 import { supabase } from '../lib/supabase.js';
+import { jerusalemToday } from '../lib/jerusalemToday.js';
 
 const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 
@@ -79,4 +80,15 @@ export async function generateForMonth({ month, createdBy = null, onlyDayOfMonth
     skipped_count: (templates || []).length - toInsert.length,
     created,
   };
+}
+
+// מפיק את התבניות שה-day_of_month שלהן = היום (שעון ישראל), לחודש הנוכחי.
+// ימים 29-31 ממופים ל-28 כדי לא לפספס תבניות של סוף החודש (day_of_month מוגבל ל-1..28).
+// משותף להרצה היומית של המתזמן הפנימי ולנתיב ה-CRON. idempotent.
+export async function generateDueToday({ day: forcedDay, month: forcedMonth } = {}) {
+  const today = jerusalemToday();
+  const day = Math.min(Math.max(Number(forcedDay) || today.day, 1), 28);
+  const month = forcedMonth || today.month;
+  const result = await generateForMonth({ month, onlyDayOfMonth: day });
+  return { ...result, day };
 }

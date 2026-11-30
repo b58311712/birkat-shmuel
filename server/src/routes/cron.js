@@ -1,10 +1,10 @@
-// נתיבי CRON - מופעלים ע"י שירות תזמון חיצוני (cron-job.org / Render Cron / GitHub Action),
-// כי שרת ה-Render החינמי נרדם ואינו יכול להריץ timer פנימי אמין.
+// נתיבי CRON - הפעלה ידנית/חיצונית של משימות שהמתזמן הפנימי (services/scheduler.js) מריץ לבד.
+// שימושי לבדיקה או להשלמה ידנית.
 // אבטחה: מפתח סודי CRON_SECRET בכותרת (x-cron-secret) או בפרמטר ?secret= - לא לוגין מנהל.
 // נרשם ב-index.js תחת /api/cron (מחוץ ל-requireAdmin).
 import { Router } from 'express';
 import { asyncHandler, fail } from '../lib/helpers.js';
-import { generateForMonth, monthKeyOf, isMonthKey } from '../services/recurringExpenses.js';
+import { generateForMonth, generateDueToday, monthKeyOf, isMonthKey } from '../services/recurringExpenses.js';
 import { ensureUpcomingShabbatot } from '../services/shabbatGenerator.js';
 import { sendVolunteerBriefs } from '../services/volunteerBriefs.js';
 
@@ -27,16 +27,9 @@ function checkSecret(req, res) {
 router.post('/run-due', asyncHandler(async (req, res) => {
   if (!checkSecret(req, res)) return;
 
-  const now = new Date();
-  // יום היעד: 1..28. אם היום 29/30/31 - מטפלים בו כ-28 כדי לא לפספס תבניות של סוף החודש
-  // (day_of_month מוגבל ל-1..28, ולכן ה-29+ לעולם לא "מגיע" אחרת).
-  const rawDay = Number(req.body?.day) || now.getDate();
-  const day = Math.min(Math.max(rawDay, 1), 28);
-  const month = req.body?.month || monthKeyOf(now);
-  if (!isMonthKey(month)) return fail(res, 400, 'חודש לא תקין (נדרש YYYY-MM).');
-
-  const result = await generateForMonth({ month, onlyDayOfMonth: day });
-  res.json({ ...result, day });
+  const month = req.body?.month;
+  if (month != null && !isMonthKey(month)) return fail(res, 400, 'חודש לא תקין (נדרש YYYY-MM).');
+  res.json(await generateDueToday({ day: req.body?.day, month }));
 }));
 
 // ---------------------------------------------------------------------------

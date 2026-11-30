@@ -1,0 +1,16 @@
+# מטבח החסד - שרת ה-API על ה-VPS.
+# הפרונט מוגש ע"י ה-nginx של המארח (deploy/nginx), שמעביר /api לכאן.
+services:
+  server:
+    build: ./server
+    container_name: matbach-server
+    restart: unless-stopped
+    env_file: ./server/.env.production
+    environment:
+      PORT: "3005"
+      ENABLE_SCHEDULER: "${ENABLE_SCHEDULER:-true}"   # בזמן המעבר: ENABLE_SCHEDULER=false
+    ports:
+      - "127.0.0.1:3005:3005"   # רק מקומי - נגיש מבחוץ רק דרך nginx
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }

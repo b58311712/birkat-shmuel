@@ -22,7 +22,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://birkat-shmuel.onrender.com/api/cron/run-due",
+        "url": "https://nachlatyaakov.org/api/cron/run-due",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [

@@ -1,6 +1,6 @@
 // שכבת קריאות לשרת.
 // בפיתוח: כתובת ריקה → קריאה ל-/api עוברת דרך פרוקסי של Vite ל-Node המקומי.
-// בפרודקשן: VITE_API_URL מצביע על כתובת השרת (למשל https://xxx.onrender.com).
+// בפרודקשן (VPS): ריק - הפרונט והשרת על אותו דומיין, nginx מעביר /api לשרת.
 const API_BASE = import.meta.env.VITE_API_URL || '';
 
 const ADMIN_TOKEN_KEY = 'matbach_admin_token';

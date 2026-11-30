@@ -6,10 +6,12 @@ import cron from 'node-cron';
 import { ensureUpcomingShabbatot } from './shabbatGenerator.js';
 import { sendDueFeedbackRequests } from './feedback.js';
 import { sendVolunteerBriefs } from './volunteerBriefs.js';
+import { generateDueToday } from './recurringExpenses.js';
 
 const TZ = 'Asia/Jerusalem';
 const WEEKLY_FEEDBACK = '0 10 * * 0';
 const WEEKLY_VOLUNTEER_BRIEF = '0 10 * * 2'; // יום ג' 10:00 - מייל שיבוץ למתנדבים
+const DAILY_RECURRING_EXPENSES = '0 6 * * *'; // כל יום 06:00 - הפקת הוצאות קבועות של היום
 const WEEKLY_SHABBAT = '0 22 * * 6'; // מוצ״ש (יום 6) בשעה 22:00 שעון ישראל
 const SHABBAT_WINDOW = 8;            // כמה שבתות פעילות לשמור קדימה
 
@@ -52,6 +54,17 @@ async function runVolunteerBriefs(trigger) {
   }
 }
 
+async function runRecurringExpenses(trigger) {
+  try {
+    const result = await generateDueToday();
+    console.log(`[${trigger}] הוצאות קבועות (יום ${result.day}, ${result.month}): נוצרו ${result.created_count}, דולגו ${result.skipped_count}`);
+    return result;
+  } catch (err) {
+    console.error(`[${trigger}] הפקת הוצאות קבועות נכשלה: ${err.message}`);
+    return null;
+  }
+}
+
 let started = false;
 
 // מפעיל את המתזמן הפנימי. בטוח לקריאה חוזרת (מריץ פעם אחת בלבד).
@@ -65,6 +78,7 @@ export function startScheduler() {
   runEnsureShabbatot('startup');
   runFeedback('startup');
   runVolunteerBriefs('startup'); // משלים שליחה שהוחמצה בזמן שהשרת ישן (עד סוף יום ה')
+  runRecurringExpenses('startup'); // משלים את הוצאות היום אם השרת עלה אחרי 06:00 (idempotent)
 
   // 2) טיימר שבועי פנימי - מוצ״ש 22:00 שעון ישראל. עובד לבד בשרת תמיד-פעיל.
   //    node-cron מטפל ב-DST של Asia/Jerusalem; noOverlap מונע הצטברות ריצות.
@@ -83,5 +97,10 @@ export function startScheduler() {
     noOverlap: true,
   });
 
-  console.log(`⏰ מתזמן פנימי פעיל: יצירת שבתות במוצ״ש 22:00 (${TZ}), שמירת ${SHABBAT_WINDOW} שבתות קדימה.`);
+  cron.schedule(DAILY_RECURRING_EXPENSES, () => runRecurringExpenses('daily-recurring-expenses'), {
+    timezone: TZ,
+    noOverlap: true,
+  });
+
+  console.log(`⏰ מתזמן פנימי פעיל: יצירת שבתות במוצ״ש 22:00 (${TZ}), שמירת ${SHABBAT_WINDOW} שבתות קדימה, הוצאות קבועות כל יום 06:00.`);
 }
