@@ -8,7 +8,8 @@ export default defineConfig({
     strictPort: true, // לא לגלוש לפורט אחר - מונע התנגשות עם פרויקטים אחרים
     proxy: {
       // כל קריאה ל-/api מנותבת לשרת ה-Node
-      '/api': 'http://localhost:3005',
+      // בשרת הייצור 3005 תפוס על ידי הקונטיינר החי, ושרת הבדיקה עולה על 3055 (סקיל smoke).
+      '/api': `http://localhost:${process.env.API_PORT || 3005}`,
     },
   },
 });
