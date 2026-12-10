@@ -44,4 +44,3 @@ nginx -t && nginx -s reload
 
 ## הערות
 - כניסה לניהול (דמו): `manager@demo.local` / `Demo1234!`. כניסת לקוח (דמו): `050-123-4567`.
-- Render נשאר כגיבוי כמה שבועות; ה-Blueprint הישן ב-`render.yaml`.
