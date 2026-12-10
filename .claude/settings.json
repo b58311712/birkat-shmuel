@@ -30,12 +30,12 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Bash|PowerShell",
+        "matcher": "Bash",
         "hooks": [
           {
             "type": "command",
-            "command": "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"C:\\Users\\1\\birkat shmuel\\.claude\\hooks\\guard-push.ps1\"",
-            "statusMessage": "Checking the pre-push checklist"
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-deploy.sh\"",
+            "statusMessage": "Checking the pre-deploy checklist"
           }
         ]
       },
@@ -44,7 +44,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"C:\\Users\\1\\birkat shmuel\\.claude\\hooks\\guard-migration-number.ps1\"",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-migration-number.sh\"",
             "statusMessage": "Checking migration numbering"
           }
         ]
@@ -55,7 +55,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"C:\\Users\\1\\birkat shmuel\\.claude\\hooks\\inject-context.ps1\""
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/inject-context.sh\""
           }
         ]
       }
@@ -65,7 +65,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"C:\\Users\\1\\birkat shmuel\\.claude\\hooks\\session-reminder.ps1\""
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/session-reminder.sh\""
           }
         ]
       }
