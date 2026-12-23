@@ -12,6 +12,8 @@ import {
   formatGregorian,
   formatHebrewDate,
   tidyBriefText,
+  taskDetails,
+  withCalendarLinks,
 } from '../lib/volunteerBrief.js';
 import { buildVolunteerReport } from './shabbatFile.js';
 import { fillTemplate, loadTemplate, officeEmail, sendCustomEmail } from './email.js';
@@ -62,6 +64,43 @@ async function claim(shabbatId, volunteerId) {
   return data;
 }
 
+// הגדרות הפירוט של המשימות (מיגרציה 66): תוספות מקושרות ו-show_venues, יחד עם
+// ההזמנות המאושרות של השבת. כשל כאן (למשל מיגרציה שעוד לא רצה) לא עוצר את
+// המייל - נשלח בלי הפירוט, כמו קודם.
+async function loadTaskDetailContext(shabbatId, taskIds) {
+  if (!taskIds.length) return { configById: {}, orders: [] };
+  try {
+    const [tasksRes, ordersRes] = await Promise.all([
+      supabase.from('volunteer_tasks')
+        .select('id, show_venues, volunteer_task_extras (extra_id, extras:extra_id (name, billing_unit))')
+        .in('id', taskIds),
+      supabase.from('orders')
+        .select('delivery_method, venue_name, venue_address, contact_name, contact_phone, transport_notes, customers (full_name, phone), order_extras (extra_id, actual_quantity)')
+        .eq('shabbat_id', shabbatId)
+        .eq('order_status', 'approved')
+        .order('order_number'),
+    ]);
+    if (tasksRes.error) throw tasksRes.error;
+    if (ordersRes.error) throw ordersRes.error;
+    const configById = Object.fromEntries((tasksRes.data || []).map((t) => [t.id, {
+      show_venues: !!t.show_venues,
+      extras: (t.volunteer_task_extras || []).map((l) => ({
+        extra_id: l.extra_id, name: l.extras?.name || 'תוספת', unit: l.extras?.billing_unit || null,
+      })),
+    }]));
+    return { configById, orders: ordersRes.data || [] };
+  } catch (err) {
+    console.warn('volunteer brief task details unavailable:', err.message);
+    return { configById: {}, orders: [] };
+  }
+}
+
+// מעשיר את שיבוץ המתנדב בפירוט המשימות ובקישורי יומן.
+export function enrichBrief(brief, { configById, orders }, shabbat) {
+  const tasks = brief.tasks.map((t) => ({ ...t, ...taskDetails(configById[t.task_id], orders) }));
+  return withCalendarLinks({ ...brief, tasks }, shabbat, { officeEmail: officeEmail() });
+}
+
 async function sendOfficeSummary({ shabbat, noEmail, failed }) {
   if (!noEmail.length && !failed.length) return;
   const dateLabel = formatGregorian(shabbat.gregorian_date);
@@ -110,7 +149,11 @@ export async function sendVolunteerBriefs({ now = new Date(), force = false, sha
   if (stale.error) throw stale.error;
 
   const report = await buildVolunteerReport(shabbat.id);
-  const briefs = collectVolunteerBriefs(report);
+  const rawBriefs = collectVolunteerBriefs(report);
+  const detailContext = await loadTaskDetailContext(
+    shabbat.id, [...new Set(rawBriefs.flatMap((b) => b.tasks.map((t) => t.task_id)).filter(Boolean))],
+  );
+  const briefs = rawBriefs.map((b) => enrichBrief(b, detailContext, shabbat));
 
   const ids = briefs.map((b) => b.volunteer_id);
   const { data: volunteers, error: vErr } = ids.length

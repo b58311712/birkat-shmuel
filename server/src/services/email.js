@@ -12,7 +12,7 @@
 // =============================================================================
 import nodemailer from 'nodemailer';
 import { supabase } from '../lib/supabase.js';
-import { renderBrandedEmail } from './emailTemplate.js';
+import { renderBrandedEmail, linksToPlainText } from './emailTemplate.js';
 import { isGmailApiConfigured, sendViaGmailApi } from './gmailApi.js';
 
 // תיאורים בעברית לאמצעי תשלום - לשימוש ב-placeholder {payment_method}, ומיוצא
@@ -125,11 +125,12 @@ async function deliverEmail({ code, to, cc = null, subject, body, orderId = null
 
   // עוטפים את גוף הטקסט של המנהל במעטפת HTML רשמית; הטקסט נשמר כגיבוי.
   const html = renderBrandedEmail({ subject, body });
+  const text = linksToPlainText(body);
 
   try {
     if (isGmailApiConfigured()) {
       // מסלול מועדף - Gmail API על HTTPS/443 (עובד ב-Render, שחוסמת SMTP).
-      await sendViaGmailApi({ from: fromAddress(), to, cc, subject, text: body, html });
+      await sendViaGmailApi({ from: fromAddress(), to, cc, subject, text, html });
     } else {
       // fallback - SMTP דרך nodemailer (עובד מקומית; ב-Render נחסם).
       await getTransporter().sendMail({
@@ -137,7 +138,7 @@ async function deliverEmail({ code, to, cc = null, subject, body, orderId = null
         to,
         ...(cc ? { cc } : {}),
         subject,
-        text: body,
+        text,
         html,
       });
     }

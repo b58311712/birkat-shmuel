@@ -8,7 +8,7 @@ import { requireRole } from '../lib/auth.js';
 const router = Router();
 
 const VOLUNTEER_SELECT = '*, meals:linked_meal_id (id, name), customers:customer_id (id, first_name, last_name, full_name, phone, email), area:area_id (id, name, is_cooking), volunteer_meal_links (meal_id, role, meals:meal_id (id, name)), volunteer_area_links (area_id)';
-const TASK_SELECT = '*, meals:linked_meal_id (id, name), area:area_id (id, name, is_cooking, display_order), volunteer_task_meal_links (meal_id, meals:meal_id (id, name)), volunteer_task_links (volunteer_id, role, priority, volunteers:volunteer_id (id, full_name, phone, area_id, is_active))';
+const TASK_SELECT = '*, meals:linked_meal_id (id, name), area:area_id (id, name, is_cooking, display_order), volunteer_task_meal_links (meal_id, meals:meal_id (id, name)), volunteer_task_extras (extra_id, extras:extra_id (id, name, billing_unit)), volunteer_task_links (volunteer_id, role, priority, volunteers:volunteer_id (id, full_name, phone, area_id, is_active))';
 const DAYS = ['general', 'tuesday', 'wednesday', 'thursday', 'friday', 'shabbat', 'motzei_shabbat'];
 const SHIFTS = [null, 'morning', 'noon', 'evening', 'night'];
 
@@ -124,10 +124,15 @@ function withStaffing(task) {
   const primary = links.find((link) => link.role === 'primary');
   const backups = links.filter((link) => link.role === 'backup').sort((a, b) => a.priority - b.priority);
   const mealLinks = task?.volunteer_task_meal_links || [];
+  const extraLinks = task?.volunteer_task_extras || [];
   return {
     ...task,
     volunteer_task_links: undefined,
     volunteer_task_meal_links: undefined,
+    volunteer_task_extras: undefined,
+    // תוספות בתשלום שהמייל השבועי מפרט את כמותן (מיגרציה 66)
+    extra_ids: extraLinks.map((link) => link.extra_id),
+    linked_extras: extraLinks.map((link) => link.extras).filter(Boolean),
     // מאכלים מקושרים (סמנטיקת "או") - המשימה רלוונטית אם הוזמן אחד מהם
     meal_ids: mealLinks.map((link) => link.meal_id),
     linked_meals: mealLinks.map((link) => link.meals).filter(Boolean),
@@ -150,6 +155,20 @@ async function syncTaskMeals(taskId, mealIds) {
   const { error: insErr } = await supabase
     .from('volunteer_task_meal_links')
     .insert(unique.map((meal_id) => ({ task_id: taskId, meal_id })));
+  if (insErr) throw insErr;
+}
+
+// שיוך מחדש של התוספות המקושרות למשימה (מיגרציה 66). undefined = לא לגעת.
+async function syncTaskExtras(taskId, extraIds) {
+  if (!Array.isArray(extraIds)) return;
+  const unique = [...new Set(extraIds.filter(Boolean))];
+  const { error: delErr } = await supabase
+    .from('volunteer_task_extras').delete().eq('task_id', taskId);
+  if (delErr) throw delErr;
+  if (!unique.length) return;
+  const { error: insErr } = await supabase
+    .from('volunteer_task_extras')
+    .insert(unique.map((extra_id) => ({ task_id: taskId, extra_id })));
   if (insErr) throw insErr;
 }
 
@@ -387,7 +406,7 @@ router.get('/tasks', asyncHandler(async (req, res) => {
 
 // POST /api/admin/volunteers/tasks - יצירת משימה קבועה
 router.post('/tasks', asyncHandler(async (req, res) => {
-  const { name, area_id, linked_meal_id, meal_ids, execution_day = 'general', shift = null, timing_note, display_order } = req.body || {};
+  const { name, area_id, linked_meal_id, meal_ids, extra_ids, show_venues, execution_day = 'general', shift = null, timing_note, display_order } = req.body || {};
   if (!name?.trim()) return fail(res, 400, 'חובה להזין שם משימה.');
   if (!area_id) return fail(res, 400, 'חובה לבחור תחום.');
   const areaError = await validateAreaIds([area_id]);
@@ -410,21 +429,25 @@ router.post('/tasks', asyncHandler(async (req, res) => {
     shift: shift || null,
     timing_note: String(timing_note || '').trim() || null,
     display_order: Number.isFinite(Number(display_order)) ? Number(display_order) : 0,
+    ...(show_venues != null ? { show_venues: !!show_venues } : {}),
   }).select('*').single();
   if (error) throw error;
   await syncTaskStaffing(data.id, req.body);
   await syncTaskMeals(data.id, meal_ids);
+  await syncTaskExtras(data.id, extra_ids);
   res.json({ ok: true, task: withStaffing({
     ...data,
     volunteer_task_links: [],
     volunteer_task_meal_links: (Array.isArray(meal_ids) ? meal_ids : [primaryMealId])
       .filter(Boolean).map((meal_id) => ({ meal_id })),
+    volunteer_task_extras: (Array.isArray(extra_ids) ? extra_ids : [])
+      .filter(Boolean).map((extra_id) => ({ extra_id })),
   }) });
 }));
 
 // PATCH /api/admin/volunteers/tasks/:id - עדכון משימה קבועה
 router.patch('/tasks/:id', asyncHandler(async (req, res) => {
-  const allowed = ['name', 'area_id', 'linked_meal_id', 'execution_day', 'shift', 'timing_note', 'display_order', 'is_active'];
+  const allowed = ['name', 'area_id', 'linked_meal_id', 'execution_day', 'shift', 'timing_note', 'display_order', 'is_active', 'show_venues'];
   const patch = {};
   for (const k of allowed) {
     if (k in (req.body || {})) patch[k] = req.body[k];
@@ -450,7 +473,9 @@ router.patch('/tasks/:id', asyncHandler(async (req, res) => {
   if (syncMeals && !('linked_meal_id' in patch)) {
     patch.linked_meal_id = req.body.meal_ids.filter(Boolean)[0] || null;
   }
-  if (Object.keys(patch).length === 0 && !hasStaffing && !syncMeals) return fail(res, 400, 'אין שדות לעדכון.');
+  if ('show_venues' in patch) patch.show_venues = !!patch.show_venues;
+  const syncExtras = Array.isArray(req.body?.extra_ids);
+  if (Object.keys(patch).length === 0 && !hasStaffing && !syncMeals && !syncExtras) return fail(res, 400, 'אין שדות לעדכון.');
 
   const query = Object.keys(patch).length
     ? supabase.from('volunteer_tasks').update(patch).eq('id', req.params.id).select('*').maybeSingle()
@@ -460,6 +485,7 @@ router.patch('/tasks/:id', asyncHandler(async (req, res) => {
   if (!data) return fail(res, 404, 'משימה לא נמצאה.');
   if (hasStaffing) await syncTaskStaffing(data.id, req.body);
   if (syncMeals) await syncTaskMeals(data.id, req.body.meal_ids);
+  if (syncExtras) await syncTaskExtras(data.id, req.body.extra_ids);
   res.json({ ok: true, task: data });
 }));
 

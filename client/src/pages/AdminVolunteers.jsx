@@ -412,6 +412,8 @@ function VolunteerForm({ meals, areas, customers, initial, onSave, onCancel, emb
 // ===========================================================================
 function TasksManager({ meals, areas, volunteers, onErr, canDelete }) {
   const [list, setList] = useState(null);
+  const [extras, setExtras] = useState([]);
+  useEffect(() => { api.catalogExtras('?active=true').then(setExtras).catch(onErr); }, [onErr]);
   const [editing, setEditing] = useState(null);
   const [savingOrder, setSavingOrder] = useState(false);
   const areaName = Object.fromEntries(areas.map((a) => [a.id, a.name]));
@@ -547,7 +549,7 @@ function TasksManager({ meals, areas, volunteers, onErr, canDelete }) {
         ) : undefined}
       >
         {editing && (
-          <TaskForm meals={meals} areas={areas} volunteers={volunteers} initial={editing} onSave={save} onCancel={() => setEditing(null)} embedded />
+          <TaskForm meals={meals} extras={extras} areas={areas} volunteers={volunteers} initial={editing} onSave={save} onCancel={() => setEditing(null)} embedded />
         )}
       </FormDrawer>
     </div>
@@ -634,7 +636,7 @@ function AreasManager({ areas, onChanged, onErr, canDelete }) {
   );
 }
 
-function TaskForm({ meals, areas, volunteers, initial, onSave, onCancel, embedded = false }) {
+function TaskForm({ meals, extras = [], areas, volunteers, initial, onSave, onCancel, embedded = false }) {
   const activeAreas = areas.filter((a) => a.is_active);
   const [f, setF] = useState({
     id: initial.id,
@@ -646,8 +648,12 @@ function TaskForm({ meals, areas, volunteers, initial, onSave, onCancel, embedde
     primary_volunteer_id: initial.primary_volunteer_id || '',
     backup_volunteer_ids: initial.backup_volunteer_ids || [],
     display_order: initial.display_order ?? 0,
+    show_venues: !!initial.show_venues,
   });
   const set = (k, v) => setF((s) => ({ ...s, [k]: v }));
+  // תוספות בתשלום שמייל השיבוץ מפרט את כמותן (למשל שתיה לרכישה, כלי הגשה להחזרה)
+  const [extraIds, setExtraIds] = useState(initial.extra_ids || []);
+  const toggleExtra = (id) => setExtraIds((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
   const isCookingArea = activeAreas.find((a) => a.id === f.area_id)?.is_cooking;
   // מאכלים מקושרים למשימה (סמנטיקת "או"): המשימה תופיע בשבת אם הוזמן אחד מהם
   const [mealIds, setMealIds] = useState(
@@ -677,6 +683,7 @@ function TaskForm({ meals, areas, volunteers, initial, onSave, onCancel, embedde
     onSave({
       ...f,
       meal_ids: isCookingArea ? mealIds : [],
+      extra_ids: extraIds,
       shift: f.shift || null,
       primary_volunteer_id: f.primary_volunteer_id || null,
       display_order: Number(f.display_order) || 0,
@@ -744,6 +751,33 @@ function TaskForm({ meals, areas, volunteers, initial, onSave, onCancel, embedde
           )}
         </div>
       )}
+      <div>
+        <span className="text-sm text-brand-burgundy/70 block mb-1">
+          פירוט במייל השיבוץ השבועי
+        </span>
+        <div className="space-y-2 border border-brand-cream-dark rounded-lg p-3">
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={f.show_venues} onChange={(e) => set('show_venues', e.target.checked)} />
+            <span>להציג את האולמות (כתובת, איש קשר וטלפון) של ההזמנות עם שינוע</span>
+          </label>
+          {extras.length > 0 && (
+            <>
+              <p className="text-xs text-brand-burgundy/60">
+                תוספות שהכמות שהוזמנה מהן תופיע במייל
+                {f.show_venues ? ' (לכל אולם בנפרד)' : ' (סך הכל בשבת)'}:
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 max-h-44 overflow-y-auto">
+                {extras.map((x) => (
+                  <label key={x.id} className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={extraIds.includes(x.id)} onChange={() => toggleExtra(x.id)} />
+                    <span>{x.name}</span>
+                  </label>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
         <Field label="אחראי קבוע">
           <select value={f.primary_volunteer_id} onChange={(e) => {

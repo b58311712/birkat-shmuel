@@ -68,6 +68,7 @@ export function collectVolunteerBriefs(report) {
   for (const task of report?.tasks || []) {
     if (!task.lead) continue;
     entry(task.lead).tasks.push({
+      task_id: task.task_id || null,
       name: task.name,
       execution_day: task.execution_day,
       shift: task.shift,
@@ -80,7 +81,24 @@ export function collectVolunteerBriefs(report) {
 
 export function formatMealsBlock(meals) {
   if (!meals?.length) return '';
-  return ['🍲 מאכלים לבישול', ...meals.map((m) => `• ${m.meal_name} – ${m.portions} מנות`)].join('\n');
+  const lines = ['🍲 מאכלים לבישול'];
+  for (const m of meals) {
+    lines.push(`• ${m.meal_name} – ${m.portions} מנות`);
+    if (m.calendar_url) lines.push(`  ${calendarLink(m.calendar_url)}`);
+  }
+  return lines.join('\n');
+}
+
+const extraLine = (e) => `${e.name}: ${e.quantity}${e.unit ? ` (${e.unit})` : ''}`;
+
+function venueLines(v) {
+  const head = [v.venue_name, v.venue_address].filter(Boolean).join(', ') || 'אולם ללא כתובת';
+  const contact = [v.contact_name, v.contact_phone].filter(Boolean).join(' ');
+  const lines = [`  🏛 ${head}`];
+  if (contact) lines.push(`     איש קשר: ${contact}`);
+  for (const e of v.extras || []) lines.push(`     להחזיר: ${extraLine(e)}`);
+  if (v.transport_notes) lines.push(`     הערה: ${v.transport_notes}`);
+  return lines;
 }
 
 export function formatTasksBlock(tasks) {
@@ -91,8 +109,123 @@ export function formatTasksBlock(tasks) {
     const when = [DAY_HE[t.execution_day], SHIFT_HE[t.shift]].filter(Boolean).join(', ');
     lines.push(when ? `• ${title} – ${when}` : `• ${title}`);
     if (t.timing_note) lines.push(`  הערה: ${t.timing_note}`);
+    if (t.extras?.length) {
+      lines.push('  לרכישה / להכנה:');
+      for (const e of t.extras) lines.push(`  – ${extraLine(e)}`);
+    }
+    for (const v of t.venues || []) lines.push(...venueLines(v));
+    if (t.calendar_url) lines.push(`  ${calendarLink(t.calendar_url)}`);
   }
   return lines.join('\n');
+}
+
+// ---------------------------------------------------------------------------
+// פירוט משימה (מיגרציה 66): תוספות מקושרות ואולמות.
+//   taskConfig: { show_venues, extras: [{ extra_id, name, unit }] }
+//   orders: הזמנות מאושרות של השבת, עם order_extras ופרטי אולם.
+// משימה עם show_venues מקבלת פירוט לפי אולם (הזמנות עם שינוע), ומתחת לכל אולם
+// את התוספות המקושרות שהוזמנו בו. אחרת - סך כל תוספת מקושרת בכל ההזמנות.
+// תוספת שלא הוזמנה לא מוצגת.
+// ---------------------------------------------------------------------------
+export function taskDetails(taskConfig, orders) {
+  const linked = taskConfig?.extras || [];
+  const extrasOf = (orderList) => linked
+    .map((e) => ({
+      name: e.name,
+      unit: e.unit || null,
+      quantity: orderList.reduce((sum, o) => sum + (o.order_extras || [])
+        .filter((oe) => oe.extra_id === e.extra_id)
+        .reduce((s, oe) => s + Number(oe.actual_quantity || 0), 0), 0),
+    }))
+    .filter((e) => e.quantity > 0);
+
+  if (taskConfig?.show_venues) {
+    const venues = (orders || [])
+      .filter((o) => o.delivery_method !== 'self_pickup')
+      .map((o) => ({
+        venue_name: o.venue_name || null,
+        venue_address: o.venue_address || null,
+        contact_name: o.contact_name || o.customers?.full_name || null,
+        contact_phone: o.contact_phone || o.customers?.phone || null,
+        transport_notes: o.transport_notes || null,
+        extras: extrasOf([o]),
+      }));
+    return { extras: [], venues };
+  }
+  return { extras: extrasOf(orders || []), venues: [] };
+}
+
+// ---------------------------------------------------------------------------
+// קישור "הוספה ליומן Google" - אירוע של יום שלם עם כל הפרטים.
+// ---------------------------------------------------------------------------
+const DAY_OFFSET = { tuesday: -4, wednesday: -3, thursday: -2, friday: -1, shabbat: 0, motzei_shabbat: 0 };
+
+function shiftIso(isoDate, days) {
+  const [y, m, d] = String(isoDate).slice(0, 10).split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + days));
+  return dt.toISOString().slice(0, 10);
+}
+const compact = (iso) => iso.replace(/-/g, '');
+
+// טווח האירוע (תאריך סיום בלעדי, כנדרש ב-Google): יום הביצוע. משימה כללית
+// (בלי יום) מכסה את כל שבוע ההכנות, מיום ג' ועד השבת.
+export function taskDateRange(shabbatDate, executionDay) {
+  if (!shabbatDate) return null;
+  if (executionDay in DAY_OFFSET) {
+    const day = shiftIso(shabbatDate, DAY_OFFSET[executionDay]);
+    return { start: day, end: shiftIso(day, 1) };
+  }
+  return { start: shiftIso(shabbatDate, -4), end: shiftIso(shabbatDate, 1) };
+}
+
+export function googleCalendarUrl({ title, range, details = '', location = '' }) {
+  if (!range) return null;
+  const params = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: title,
+    dates: `${compact(range.start)}/${compact(range.end)}`,
+    details,
+    ctz: TZ,
+  });
+  if (location) params.set('location', location);
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+
+function calendarLink(url) {
+  return `📅 [להוספה ליומן Google](${url})`;
+}
+
+// מצרף לכל משימה ולכל מאכל קישור יומן. shabbat: { parasha, gregorian_date }.
+export function withCalendarLinks(brief, shabbat, { officeEmail = '' } = {}) {
+  const label = `שבת פרשת ${shabbat.parasha}`;
+  const footer = ['', `מטבח החסד - ${label}`, officeEmail ? `לעדכונים: ${officeEmail}` : ''].filter(Boolean);
+
+  const tasks = brief.tasks.map((t) => {
+    const block = formatTasksBlock([t]).split('\n').slice(1)
+      .filter((line) => !line.includes('📅'))
+      .map((line) => line.replace(/^\s+/, ''));
+    const addresses = (t.venues || []).map((v) => v.venue_address).filter(Boolean);
+    return {
+      ...t,
+      calendar_url: googleCalendarUrl({
+        title: `${t.name} - מטבח החסד`,
+        range: taskDateRange(shabbat.gregorian_date, t.execution_day),
+        details: [...block, ...footer].join('\n'),
+        location: addresses.length === 1 ? addresses[0] : '',
+      }),
+    };
+  });
+
+  const meals = brief.meals.map((m) => ({
+    ...m,
+    calendar_url: googleCalendarUrl({
+      title: `בישול ${m.meal_name} (${m.portions} מנות) - מטבח החסד`,
+      range: taskDateRange(shabbat.gregorian_date, 'thursday'),
+      details: [`בישול ${m.meal_name} – ${m.portions} מנות`, ...footer].join('\n'),
+    }),
+  }));
+
+  return { ...brief, tasks, meals };
 }
 
 // תאריך לועזי לתצוגה: 2026-12-05 → 05.12.2026

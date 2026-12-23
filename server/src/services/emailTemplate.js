@@ -33,6 +33,20 @@ function escapeHtml(text) {
     .replace(/"/g, '&quot;');
 }
 
+// --- קישורים בגוף: [טקסט](https://...) → <a>. רק https, ואחרי escaping,
+// כך שהמנהל לא יכול להזריק HTML ולא קישור javascript:.
+const LINK_RE = /\[([^\]\n]+)\]\((https:\/\/[^\s)]+)\)/g;
+
+function linkify(escaped) {
+  return escaped.replace(LINK_RE, (_, label, url) =>
+    `<a href="${url}" style="color:${C.burgundy};font-weight:600;" target="_blank">${label}</a>`);
+}
+
+// גרסת הטקסט הפשוט של המייל: [טקסט](url) → "טקסט: url".
+export function linksToPlainText(body) {
+  return String(body ?? '').replace(LINK_RE, (_, label, url) => `${label}: ${url}`);
+}
+
 // --- טקסט פשוט → HTML: escaping + שמירת פסקאות ושבירות שורה ---
 // שורה ריקה מפרידה פסקאות; שבירת שורה בודדת → <br>.
 function bodyToHtml(body) {
@@ -41,7 +55,7 @@ function bodyToHtml(body) {
     .split(/\n{2,}/);
   return paragraphs
     .map((p) => {
-      const inner = escapeHtml(p.trim()).replace(/\n/g, '<br>');
+      const inner = linkify(escapeHtml(p.trim())).replace(/\n/g, '<br>');
       return inner
         ? `<p style="margin:0 0 16px;">${inner}</p>`
         : '';
