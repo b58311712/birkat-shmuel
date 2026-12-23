@@ -150,21 +150,47 @@ test('googleCalendarUrl builds a template link with dates, details and location'
   assert.equal(url.searchParams.get('location'), 'הרב קוק 5');
 });
 
-test('tasks block shows extras, venues and calendar link', () => {
-  const brief = withCalendarLinks({
-    meals: [{ meal_name: 'קוגל', portions: 40 }],
-    tasks: [{ name: 'הסעות מוצ"ש', execution_day: 'motzei_shabbat', shift: null, timing_note: null, linked_meal_name: null,
-      extras: [], venues: [{ venue_name: 'אולם אור', venue_address: 'הרב קוק 5', contact_name: 'יעקב', contact_phone: '050-1',
-        extras: [{ name: 'כלי הגשה', unit: 'יחידה', quantity: 3 }] }] }],
-  }, { parasha: 'ויחי', gregorian_date: '2026-12-26' });
-  const text = formatTasksBlock(brief.tasks);
+test('tasks block shows extras and venues, without per-task links', () => {
+  const text = formatTasksBlock([{ name: 'הסעות מוצ"ש', execution_day: 'motzei_shabbat', shift: null, timing_note: null, linked_meal_name: null,
+    extras: [], venues: [{ venue_name: 'אולם אור', venue_address: 'הרב קוק 5', contact_name: 'יעקב', contact_phone: '050-1',
+      extras: [{ name: 'כלי הגשה', unit: 'יחידה', quantity: 3 }] }] }]);
   assert.match(text, /🏛 אולם אור, הרב קוק 5/);
   assert.match(text, /איש קשר: יעקב 050-1/);
   assert.match(text, /להחזיר: כלי הגשה: 3 \(יחידה\)/);
-  assert.match(text, /📅 \[להוספה ליומן Google\]\(https:\/\/calendar\.google\.com\//);
-  const location = new URL(brief.tasks[0].calendar_url).searchParams.get('location');
-  assert.equal(location, 'הרב קוק 5');
-  assert.match(formatMealsBlock(brief.meals), /קוגל – 40 מנות\n {2}📅 \[להוספה ליומן Google\]/);
+  assert.doesNotMatch(text, /📅/);
+});
+
+test('one calendar link per volunteer, on the earliest date, with all meals and tasks', async () => {
+  const { formatBriefBlocks } = await import('../src/lib/volunteerBrief.js');
+  const brief = withCalendarLinks({
+    meals: [{ meal_name: 'קוגל', portions: 40 }],
+    tasks: [
+      { name: 'הסעות מוצ"ש', execution_day: 'motzei_shabbat', venues: [{ venue_name: 'אולם אור', venue_address: 'הרב קוק 5', extras: [] }] },
+      { name: 'שטיפת כלים', execution_day: 'wednesday' },
+    ],
+  }, { parasha: 'ויחי', gregorian_date: '2026-12-26' }, { officeEmail: 'office@x.test' });
+  const url = new URL(brief.calendar_url);
+  assert.equal(url.searchParams.get('dates'), '20261223/20261224'); // יום ד' - המוקדם
+  const details = url.searchParams.get('details');
+  for (const part of ['קוגל – 40 מנות', 'הסעות מוצ"ש', 'שטיפת כלים', 'אולם אור, הרב קוק 5', 'office@x.test']) {
+    assert.ok(details.includes(part), part);
+  }
+  assert.equal(url.searchParams.get('location'), 'הרב קוק 5');
+  const blocks = formatBriefBlocks(brief);
+  assert.equal((blocks.meals + blocks.tasks).match(/📅/g).length, 1);
+  assert.match(blocks.tasks, /\n\n📅 \[להוספה ליומן Google\]\(https:/);
+  assert.doesNotMatch(blocks.meals, /📅/);
+});
+
+test('calendar link goes under meals when there are no tasks; general task counts as Tuesday', async () => {
+  const { formatBriefBlocks } = await import('../src/lib/volunteerBrief.js');
+  const onlyMeals = formatBriefBlocks(withCalendarLinks({ meals: [{ meal_name: 'עוף', portions: 10 }], tasks: [] },
+    { parasha: 'ויחי', gregorian_date: '2026-12-26' }));
+  assert.match(onlyMeals.meals, /📅/);
+  assert.equal(onlyMeals.tasks, '');
+  const general = withCalendarLinks({ meals: [{ meal_name: 'עוף', portions: 10 }], tasks: [{ name: 'קניות', execution_day: 'general' }] },
+    { parasha: 'ויחי', gregorian_date: '2026-12-26' });
+  assert.equal(new URL(general.calendar_url).searchParams.get('dates'), '20261222/20261223');
 });
 
 test('linksToPlainText turns markdown links into label: url', () => {

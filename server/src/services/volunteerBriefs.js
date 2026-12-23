@@ -7,13 +7,12 @@ import {
   briefTargetDate,
   isBriefRunDue,
   collectVolunteerBriefs,
-  formatMealsBlock,
-  formatTasksBlock,
   formatGregorian,
   formatHebrewDate,
   tidyBriefText,
   taskDetails,
   withCalendarLinks,
+  formatBriefBlocks,
 } from '../lib/volunteerBrief.js';
 import { buildVolunteerReport } from './shabbatFile.js';
 import { fillTemplate, loadTemplate, officeEmail, sendCustomEmail } from './email.js';
@@ -184,13 +183,14 @@ export async function sendVolunteerBriefs({ now = new Date(), force = false, sha
     const row = await claim(shabbat.id, brief.volunteer_id);
     if (!row) { result.already_sent++; continue; }
 
+    const blocks = formatBriefBlocks(brief);
     const vars = {
       volunteer_name: name,
       parasha: shabbat.parasha,
       hebrew_date: formatHebrewDate(shabbat.gregorian_date),
       gregorian_date: formatGregorian(shabbat.gregorian_date),
-      volunteer_meals: formatMealsBlock(brief.meals),
-      volunteer_tasks: formatTasksBlock(brief.tasks),
+      volunteer_meals: blocks.meals,
+      volunteer_tasks: blocks.tasks,
       office_email: officeEmail(),
     };
     let status = 'failed';

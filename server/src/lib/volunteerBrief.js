@@ -84,7 +84,6 @@ export function formatMealsBlock(meals) {
   const lines = ['🍲 מאכלים לבישול'];
   for (const m of meals) {
     lines.push(`• ${m.meal_name} – ${m.portions} מנות`);
-    if (m.calendar_url) lines.push(`  ${calendarLink(m.calendar_url)}`);
   }
   return lines.join('\n');
 }
@@ -114,7 +113,6 @@ export function formatTasksBlock(tasks) {
       for (const e of t.extras) lines.push(`  – ${extraLine(e)}`);
     }
     for (const v of t.venues || []) lines.push(...venueLines(v));
-    if (t.calendar_url) lines.push(`  ${calendarLink(t.calendar_url)}`);
   }
   return lines.join('\n');
 }
@@ -195,37 +193,44 @@ function calendarLink(url) {
   return `📅 [להוספה ליומן Google](${url})`;
 }
 
-// מצרף לכל משימה ולכל מאכל קישור יומן. shabbat: { parasha, gregorian_date }.
+// קישור יומן אחד לכל השיבוץ של המתנדב: כל המאכלים והמשימות באירוע אחד של יום
+// שלם, בתאריך המוקדם מביניהם (בישול נחשב ליום ה', משימה כללית ליום ג').
+// shabbat: { parasha, gregorian_date }.
 export function withCalendarLinks(brief, shabbat, { officeEmail = '' } = {}) {
-  const label = `שבת פרשת ${shabbat.parasha}`;
-  const footer = ['', `מטבח החסד - ${label}`, officeEmail ? `לעדכונים: ${officeEmail}` : ''].filter(Boolean);
+  const starts = [
+    ...brief.tasks.map((t) => taskDateRange(shabbat.gregorian_date, t.execution_day)?.start),
+    ...(brief.meals.length ? [taskDateRange(shabbat.gregorian_date, 'thursday')?.start] : []),
+  ].filter(Boolean).sort();
+  if (!starts.length) return { ...brief, calendar_url: null };
 
-  const tasks = brief.tasks.map((t) => {
-    const block = formatTasksBlock([t]).split('\n').slice(1)
-      .filter((line) => !line.includes('📅'))
-      .map((line) => line.replace(/^\s+/, ''));
-    const addresses = (t.venues || []).map((v) => v.venue_address).filter(Boolean);
-    return {
-      ...t,
-      calendar_url: googleCalendarUrl({
-        title: `${t.name} - מטבח החסד`,
-        range: taskDateRange(shabbat.gregorian_date, t.execution_day),
-        details: [...block, ...footer].join('\n'),
-        location: addresses.length === 1 ? addresses[0] : '',
-      }),
-    };
-  });
+  const stripLinks = (block) => block.split('\n').map((line) => line.replace(/^\s+/, '')).filter(Boolean);
+  const blocks = [formatMealsBlock(brief.meals), formatTasksBlock(brief.tasks)].filter(Boolean);
+  const details = [
+    ...blocks.flatMap((b, i) => (i ? ['', ...stripLinks(b)] : stripLinks(b))),
+    '',
+    `מטבח החסד - שבת פרשת ${shabbat.parasha}`,
+    ...(officeEmail ? [`לעדכונים: ${officeEmail}`] : []),
+  ].join('\n');
+  const addresses = [...new Set(brief.tasks.flatMap((t) => (t.venues || []).map((v) => v.venue_address)).filter(Boolean))];
 
-  const meals = brief.meals.map((m) => ({
-    ...m,
+  return {
+    ...brief,
     calendar_url: googleCalendarUrl({
-      title: `בישול ${m.meal_name} (${m.portions} מנות) - מטבח החסד`,
-      range: taskDateRange(shabbat.gregorian_date, 'thursday'),
-      details: [`בישול ${m.meal_name} – ${m.portions} מנות`, ...footer].join('\n'),
+      title: `השיבוץ שלי לשבת פרשת ${shabbat.parasha} - מטבח החסד`,
+      range: { start: starts[0], end: shiftIso(starts[0], 1) },
+      details,
+      location: addresses.length === 1 ? addresses[0] : '',
     }),
-  }));
+  };
+}
 
-  return { ...brief, tasks, meals };
+// הבלוקים לנוסח המייל. קישור היומן (אחד) נכנס בסוף הבלוק האחרון שאינו ריק.
+export function formatBriefBlocks(brief) {
+  const meals = formatMealsBlock(brief.meals);
+  const tasks = formatTasksBlock(brief.tasks);
+  if (!brief.calendar_url) return { meals, tasks };
+  const link = calendarLink(brief.calendar_url);
+  return tasks ? { meals, tasks: `${tasks}\n\n${link}` } : { meals: meals ? `${meals}\n\n${link}` : meals, tasks };
 }
 
 // תאריך לועזי לתצוגה: 2026-12-05 → 05.12.2026
